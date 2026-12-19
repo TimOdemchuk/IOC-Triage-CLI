@@ -1,5 +1,7 @@
 # ioc-triage-cli
 
+![Tests](https://github.com/TimOdemchuk/IOC-Triage-CLI/actions/workflows/tests.yml/badge.svg)
+
 Python CLI tool that defangs IOCs, enriches IPs with AbuseIPDB and domains/Urls/Hashes with VirusTotal v3, caches results for 24 hours, and exports risk scored CSV reports.
 
 ## Features
