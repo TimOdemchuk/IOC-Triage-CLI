@@ -3,7 +3,7 @@ from main import detectType, defang
 from src.scorer import getScoreAbuseIPDB, getVtScore
 from src.enricher import checkAbuseIpdb
 
-def test_detect_type():
+def test_detectType():
     assert detectType("8.8.8.8") == "ip"
     assert detectType("google.com") == "domain"
     assert detectType("https://google.com") == "url"
@@ -26,9 +26,13 @@ def test_scoring():
 @patch("src.enricher.saveCache")
 @patch("src.enricher.requests.get")
 
-def test_rate_limit(mockGet, mockSave, mockLoad):
+def test_rateLimit(mockGet, mockSave, mockLoad):
     mockGet.return_value = MagicMock(status_code=429)
 
     result = checkAbuseIpdb("8.8.8.8", useCache=False)
 
     assert result is None or "error" in result
+
+def test_scoringError():
+    assert getScoreAbuseIPDB({"error": "timeout"})["verdict"] == "UNKNOWN"
+    assert getVtScore({"error": "rate limit"})["verdict"] == "UNKNOWN"
