@@ -1,59 +1,127 @@
 from src.reporter import defang, detectType
-from src.enricher import checkAbuseIpdb
-from src.scorer import getScore
+from src.enricher import checkAbuseIpdb, checkVirusTotal
+from src.scorer import getScoreAbuseIPDB, getVtScore
+import argparse
 import csv
 
-def triage(ioc: str):
+reset = "\033[0m"
+colors = {
+    "CRITICAL": "\033[91m", # red
+    "HIGH": "\033[93m", # yellow
+    "MEDIUM": "\033[96m", # cyan
+    "LOW": "\033[92m", # green
+    "UNKNOWN": "\033[90m", # gray
+}
+
+def getColorVerdict(verdict: str): # colors for the output
+    color = colors.get(verdict,"")
+    return f"{color}{verdict}{reset}"
+
+def runLookup(ioc: str): # run the entire loo kup
     typeIoc = detectType(ioc)
     safeIoc = defang(ioc)
 
-    print(f"IOC: {safeIoc} ({typeIoc})")
+    if typeIoc == "ip": # for ips
+        source = "AbuseIPDB"
+        raw = checkAbuseIpdb(ioc)
+        result = getScoreAbuseIPDB(raw)
+    elif typeIoc in ("domain","url","hash"): # for domains, urls and hashes
+        source = "VirusTotal"
+        raw = checkVirusTotal(ioc, typeIoc)
+        result = getVtScore(raw)
+    else:
+        return None
 
-    if typeIoc != "ip":
-        print("Skipping abuseIPDB (IPs only supported)")
+    return  {
+        "ioc": safeIoc,
+        "type": typeIoc,
+        "source": source,
+        "verdict": result["verdict"],
+        "score": result["score"],
+        "reason": result["reason"]
+    }
+
+def triage(ioc: str):
+    data = runLookup(ioc)
+
+    if not data:
+        print(f"Unsupported type: {defang(ioc)}\n")
         return
+    
+    verdictText = getColorVerdict(data["verdict"])
+    print(f"\nIOC:       {data['ioc']} ({data['type']})")
+    print(f"Source:     {data['source']}")
+    print(f"Verdict:    {verdictText} ({data['score']}/100)")
+    print(f"Reason:     {data['reason']}\n")
 
-    abuseResult = checkAbuseIpdb(ioc)
-    result = getScore(abuseResult)
-
-    print(f"Verdict: {result['verdict']} ({result['score']}/100)")
-    print(f"Reason: {result['reason']}")
-
-def triageCsv(filePath: str): # open csv (sample)
+def triageCsv(filePath: str, exportPath: str = "data/report.csv"): # open csv 
     results = []
 
     with open(filePath,"r") as file:
         reader = csv.DictReader(file)
 
         for row in reader: # get results of samples
-            ip = row["src_ip"].strip()
-            event = row["event"]
-            abuseResult = checkAbuseIpdb(ip)
-            scoreData = getScore(abuseResult)
+            ioc = row.get("src_ip","").strip()
+            event = row.get("event","").strip()
 
-            results.append({
-                "ioc": defang(ip),
-                "event": event,
-                "score": scoreData["score"],
-                "verdict": scoreData["verdict"],
-                "reason": scoreData["reason"]
-            })
+            if not ioc:
+                continue
+
+            data = runLookup(ioc)
+
+            if not data:
+                continue
+
+            data["event"] = event
+            results.append(data)
+
     # make highest risk be first 
     results.sort(key=lambda item: item["score"], reverse=True)
 
+    print()
     for item in results:
-        print(f"[{item['verdict']}] {item['ioc']} ({item['score']}/100) - {item['event']}")
+        colorVerdict = getColorVerdict(item["verdict"])
+        print(f"[{colorVerdict}] {item['ioc']} ({item['score']}/100) [{item['source']}] - {item['event']}")
 
-while True:
-    target = input("Enter an IP, Domain, URL, Hash or 'csv' for batch mode (q to quit): ")
+    # export sorted report to csv
 
-    if target.lower() == "q":
-        break
-    elif target == "csv":
-        triageCsv("data/sample_alerts.csv")
-        print()
-        continue
-    elif target == "":
-        continue
+    if exportPath and results:
+        with open(exportPath, "w", newline="") as outFile:
+            fieldnames = ["verdict", "score", "ioc", "type", "source", "event", "reason"]
+            writer = csv.DictWriter(outFile, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(results)
+        print(f"\nSaved report to {exportPath}\n")
 
-    triage(target)
+def interactiveMode():
+    while True:
+        target = input("Enter an IP, Domain, URL, Hash or 'csv' for batch mode (q to quit): ").strip()
+
+        if target.lower() == "q":
+            break
+        elif target.lower() == "csv":
+            triageCsv("data/sample_alerts.csv")
+            print()
+            continue
+        elif target == "":
+            continue
+
+        triage(target)
+
+def main():
+    parser = argparse.ArgumentParser(description="IOC Triage CLI tool using AbuseIPDB and VirusTotal")
+    parser.add_argument("ioc", nargs="?", help="IP, domain, URL or SHA256 hash to check")
+    parser.add_argument("--csv", dest="csvFile", help="Path to CSV file for batch mode")
+    parser.add_argument("--out", dest="outFile", default="data/report.csv", help="Output path for batch CSV report")
+
+    args = parser.parse_args()
+
+    if args.csvFile:
+        triageCsv(args.csvFile, args.outFile)
+    elif args.ioc:
+        triage(args.ioc)
+    else:
+        interactiveMode()
+
+if __name__ == "__main__":
+    main()

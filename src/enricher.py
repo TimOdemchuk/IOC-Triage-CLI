@@ -2,6 +2,7 @@ import json
 import os
 import time
 import requests
+import base64
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -23,6 +24,67 @@ def saveCache(cache: dict):
     with open(cacheFile,"w") as file:
         return json.dump(cache, file, indent=4) # save json to the cache
 
+def checkVirusTotal(ioc: str, iocType: str):
+    # cache
+    cache = loadCache()
+    cacheKey = f"vt:{iocType}:{ioc}"
+
+    if cacheKey in cache: 
+        entry = cache[cacheKey]
+        age = time.time() - entry["savedAt"]
+
+        if age < cacheTtlSeconds:
+            return entry["data"]
+
+    apiKey = os.getenv("VIRUSTOTAL_API_KEY")
+
+    if not apiKey:
+        return {"error": "Missing VIRUSTOTAL api Key"}
+
+    headers = {"x-apikey": apiKey}
+
+    # get type of ioc
+    if iocType == "domain":
+        url = f"https://www.virustotal.com/api/v3/domains/{ioc}"
+    elif iocType == "hash":
+        url = f"https://www.virustotal.com/api/v3/files/{ioc}"
+    elif iocType == "url":
+        urlId = base64.urlsafe_b64encode(ioc.encode()).decode().strip("=")
+        url = f"https://www.virustotal.com/api/v3/urls/{urlId}"
+    else:
+        return {"error": f"Unsupported IOC type for VirusTotal: {iocType}"}
+
+    response = requests.get(url, headers=headers, timeout=15)
+
+    # get response of virustotal
+    if response.status_code == 404:
+        return {"error": "not found in VirusTotal database"}
+
+    if response.status_code != 200:
+        return {"error": f"VirusTotal API error: {response.status_code}"}
+
+    # here we will split it all apart so we can put it into a json
+    stats = response.json()["data"]["attributes"]["last_analysis_stats"]
+    malicious = stats.get("malicious",0)
+    suspicious = stats.get('suspicious',0)
+    total = sum(stats.values())
+
+    result = {
+        "source": "VirusTotal",
+        "malicious": malicious,
+        "suspicious": suspicious,
+        "totalEngines": total
+    }
+
+    # cache the results first for later using
+    cache[cacheKey] = {
+        "savedAt": time.time(),
+        "data": result
+    }
+
+    saveCache(cache)
+
+    return result
 def checkAbuseIpdb(ip: str):
     # caching so we don't have to send requests multiple times on the api key
     cache = loadCache()
@@ -37,7 +99,7 @@ def checkAbuseIpdb(ip: str):
     apiKey = os.getenv("ABUSEIPDB_API_KEY") # Get the api key
 
     if not apiKey:
-        return {"error": "Missing API key in .env"} # Missing api key
+        return {"error": "Missing ABUSEIPDB API key in .env"} # Missing api key
 
     url = "https://api.abuseipdb.com/api/v2/check"
     headers = {

@@ -5,9 +5,32 @@ Simple python CLI tool that formats links/IPs safely, checks IP addresses with A
 ## Features
 - Detects IP, domain, URL, and SHA256 hashes
 - Safely formats links/IPs (`8[.]8[.]8[.]8`, `hxxps://...`)
-- Checks IPs with AbuseIPDB and rates them from LOW to CRITICAL (easy to modify in `scorer.py`)
-- Caches lookups in `cache.json` to avoid repeated API calls and rate limits
-- Batch mode (`csv`) to run through `sample_alerts.csv` and sort by risk
+- Checks IPs with AbuseIPDB and domains, URLs, and hashes with VirusTotal v3, rating them from LOW to CRITICAL (modify in `src/scorer.py`)
+- Caches lookups in `data/cache.json` for 24 hours to avoid rate limits
+- Batch mode (`csv` or `--csv`) to run through `data/sample_alerts.csv`, sort by its risk and export its results to `data/report.csv`
+- Direct CLI flags via `argparse` (`--csv`, `--out`) plus a interactive menu
+
+## Setup
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Add your `ABUSEIPDB_API_KEY` and `VIRUSTOTAL_API_KEY` to `.env`.
+
+## Usage
+```bash
+# Single lookup
+python main.py 8.8.8.8
+python main.py https://google.com
+
+# Batch CSV mode (exports go to data/report.csv by default)
+python main.py --csv data/sample_alerts.csv
+python main.py --csv data/sample_alerts.csv --out data/custom_report.csv
+
+# Interactive mode
+python main.py
+```
 
 ## Demo
 ![Demo](assets/screenshot.png)
