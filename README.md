@@ -35,6 +35,17 @@ python main.py --csv data/sample_alerts.csv --no-cache
 # Interactive mode
 python main.py
 ```
+## Scoring and Caching
+- **AbuseIPDB Thresholds:** `LOW` (0–19), `MEDIUM` (20–49), `HIGH` (50–79), `CRITICAL` (80+)
+- **VirusTotal Thresholds (malicious engines):** `LOW` (0), `MEDIUM` (1), `HIGH` (2–4), `CRITICAL` (5+) — can modify in `src/scorer.py`
+- **Caching:** Results save to `data/cache.json` for 24 hours to help stay under rate limits. Use `--no-cache` to force fresh lookups (also updates the cache).
+
+## Output CSV (`data/report.csv`)
+Columns: `verdict, score, ioc, type, source, event, reason`
+- `verdict` / `score`: Risk tier and 0–100 score
+- `ioc` / `type`: Defanged indicator and type (`ip`, `domain`, `url`, `hash`)
+- `source` / `reason`: API used (`AbuseIPDB` or `VirusTotal`) and score summary
+- `event`: Original event label from the input CSV
 
 ## Demo
 ![Demo](assets/screenshot.png)
