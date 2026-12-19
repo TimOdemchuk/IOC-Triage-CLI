@@ -1,6 +1,6 @@
 # ioc-triage-cli
 
-Simple python CLI tool that formats links/IPs safely, checks IP addresses with AbuseIPDB. Caches results locally for 24 hours, and prints a risk level.
+Python CLI tool that defangs IOCs, enriches IPs with AbuseIPDB and domains/Urls/Hashes with VirusTotal v3, caches results for 24 hours, and exports risk scored CSV reports.
 
 ## Features
 - Detects IP, domain, URL, and SHA256 hashes
