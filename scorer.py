@@ -12,8 +12,8 @@ def getVerdict(score: dict):
 
     return "LOW"
 
-def getScore(abuseResult: dict):
-    if "error" in abuseResult:
+def getScore(abuseResult: dict): # getting results from AbuseIPDB
+    if "error" in abuseResult: # error has happened
         return {
             "score": 0,
             "verdict": "UNKNOWN",
@@ -25,7 +25,7 @@ def getScore(abuseResult: dict):
     verdict = getVerdict(score)
     reason = f"AbuseIPDB score is {score}% based on its {reports} reports"
 
-    return {
+    return { # return infromation from the result
         "score": score,
         "verdict": verdict,
         "reason": reason

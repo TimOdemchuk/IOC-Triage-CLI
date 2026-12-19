@@ -7,7 +7,7 @@ def defang(url: str): # seperate url
 
     return url
 
-def detect_type(value: str): # detect type of string
+def detectType(value: str): # detect type of string
     value = value.strip()
 
     if value.startswith("http://") or value.startswith("https://"): # detect urls

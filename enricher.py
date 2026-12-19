@@ -21,7 +21,7 @@ def checkAbuseIpdb(ip: str):
         "maxAgeInDays": "90",
     }
 
-    try:
+    try: # getting the response and checking status codes
         response = requests.get(url, headers=headers, params=params, timeout=10)
     except requests.RequestException: # network error
         return {"error": "Network error contacting AbuseIPDB"}
@@ -42,5 +42,3 @@ def checkAbuseIpdb(ip: str):
         "country": data["countryCode"],
         "isp": data["isp"]
     }
-
-print(checkAbuseIpdb("8.8.8.8"))
