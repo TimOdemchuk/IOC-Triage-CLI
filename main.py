@@ -1,6 +1,6 @@
-from reporter import defang, detectType
-from enricher import checkAbuseIpdb
-from scorer import getScore
+from src.reporter import defang, detectType
+from src.enricher import checkAbuseIpdb
+from src.scorer import getScore
 import csv
 
 def triage(ioc: str):
@@ -50,7 +50,7 @@ while True:
     if target.lower() == "q":
         break
     elif target == "csv":
-        triageCsv("sample_alerts.csv")
+        triageCsv("data/sample_alerts.csv")
         print()
         continue
     elif target == "":

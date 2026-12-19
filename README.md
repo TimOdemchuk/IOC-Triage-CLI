@@ -10,4 +10,4 @@ Simple python CLI tool that formats links/IPs safely, checks IP addresses with A
 - Batch mode (`csv`) to run through `sample_alerts.csv` and sort by risk
 
 ## Demo
-![Demo](screenshot.png)
+![Demo](assets/screenshot.png)

@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-cacheFile = "cache.json"
+cacheFile = "data/cache.json"
 cacheTtlSeconds = 86400 # 24 hours
 
 def loadCache(): # load cache
