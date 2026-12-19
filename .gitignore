@@ -1,5 +1,5 @@
 .env
 __pycache__/
 *.pyc
-data/cache.json
 .vscode/
+cache.json
