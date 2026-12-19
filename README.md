@@ -28,7 +28,7 @@ python main.py https://google.com
 python main.py --csv data/sample_alerts.csv
 python main.py --csv data/sample_alerts.csv --out data/custom_report.csv
 
-# Bypass cache for a fresh lookups
+# Bypass cache for a fresh lookup
 python main.py 8.8.8.8 --no-cache
 python main.py --csv data/sample_alerts.csv --no-cache
 
