@@ -21,20 +21,23 @@ def loadCache(): # load cache
         return {}
 
 def saveCache(cache: dict):
-    with open(cacheFile,"w") as file:
-        return json.dump(cache, file, indent=4) # save json to the cache
+    os.makedirs(os.path.dirname(cacheFile), exist_ok=True)
+    with open(cacheFile, "w") as file:
+        json.dump(cache, file, indent=2) # save json to the cache
 
-def checkVirusTotal(ioc: str, iocType: str):
-    # cache
+def checkVirusTotal(ioc: str, iocType: str, useCache: bool = True):
+    # caching so we don't have to send requests multiple times on the api key
     cache = loadCache()
     cacheKey = f"vt:{iocType}:{ioc}"
 
-    if cacheKey in cache: 
-        entry = cache[cacheKey]
-        age = time.time() - entry["savedAt"]
+    if useCache:
 
-        if age < cacheTtlSeconds:
-            return entry["data"]
+        if cacheKey in cache: 
+            entry = cache[cacheKey]
+            age = time.time() - entry["savedAt"]
+
+            if age < cacheTtlSeconds:
+                return entry["data"]
 
     apiKey = os.getenv("VIRUSTOTAL_API_KEY")
 
@@ -85,16 +88,17 @@ def checkVirusTotal(ioc: str, iocType: str):
     saveCache(cache)
 
     return result
-def checkAbuseIpdb(ip: str):
+def checkAbuseIpdb(ip: str, useCache: bool = True):
     # caching so we don't have to send requests multiple times on the api key
     cache = loadCache()
 
-    if ip in cache:
-        entryIp = cache[ip]
-        age = time.time() - entryIp["savedAt"] # check time between when was last scan
+    if useCache:
+        if ip in cache:
+            entryIp = cache[ip]
+            age = time.time() - entryIp["savedAt"] # check time between when was last scan
 
-        if age < cacheTtlSeconds:
-            return entryIp["data"]
+            if age < cacheTtlSeconds:
+                return entryIp["data"]
 
     apiKey = os.getenv("ABUSEIPDB_API_KEY") # Get the api key
 

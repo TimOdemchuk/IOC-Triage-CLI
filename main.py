@@ -17,17 +17,17 @@ def getColorVerdict(verdict: str): # colors for the output
     color = colors.get(verdict,"")
     return f"{color}{verdict}{reset}"
 
-def runLookup(ioc: str): # run the entire loo kup
+def runLookup(ioc: str, useCache: bool = True): # run the entire loo kup
     typeIoc = detectType(ioc)
     safeIoc = defang(ioc)
 
     if typeIoc == "ip": # for ips
         source = "AbuseIPDB"
-        raw = checkAbuseIpdb(ioc)
+        raw = checkAbuseIpdb(ioc, useCache=useCache)
         result = getScoreAbuseIPDB(raw)
     elif typeIoc in ("domain","url","hash"): # for domains, urls and hashes
         source = "VirusTotal"
-        raw = checkVirusTotal(ioc, typeIoc)
+        raw = checkVirusTotal(ioc, typeIoc,useCache=useCache)
         result = getVtScore(raw)
     else:
         return None
@@ -41,8 +41,8 @@ def runLookup(ioc: str): # run the entire loo kup
         "reason": result["reason"]
     }
 
-def triage(ioc: str):
-    data = runLookup(ioc)
+def triage(ioc: str, useCache: bool = True):
+    data = runLookup(ioc, useCache=useCache)
 
     if not data:
         print(f"Unsupported type: {defang(ioc)}\n")
@@ -54,7 +54,7 @@ def triage(ioc: str):
     print(f"Verdict:    {verdictText} ({data['score']}/100)")
     print(f"Reason:     {data['reason']}\n")
 
-def triageCsv(filePath: str, exportPath: str = "data/report.csv"): # open csv 
+def triageCsv(filePath: str, exportPath: str = "data/report.csv", useCache: bool = True): # open csv 
     results = []
 
     with open(filePath,"r") as file:
@@ -67,7 +67,7 @@ def triageCsv(filePath: str, exportPath: str = "data/report.csv"): # open csv
             if not ioc:
                 continue
 
-            data = runLookup(ioc)
+            data = runLookup(ioc, useCache=useCache)
 
             if not data:
                 continue
@@ -93,35 +93,37 @@ def triageCsv(filePath: str, exportPath: str = "data/report.csv"): # open csv
             writer.writerows(results)
         print(f"\nSaved report to {exportPath}\n")
 
-def interactiveMode():
+def interactiveMode(useCache: bool = True):
     while True:
         target = input("Enter an IP, Domain, URL, Hash or 'csv' for batch mode (q to quit): ").strip()
 
         if target.lower() == "q":
             break
         elif target.lower() == "csv":
-            triageCsv("data/sample_alerts.csv")
+            triageCsv("data/sample_alerts.csv", useCache=useCache)
             print()
             continue
         elif target == "":
             continue
 
-        triage(target)
+        triage(target, useCache=useCache)
 
 def main():
     parser = argparse.ArgumentParser(description="IOC Triage CLI tool using AbuseIPDB and VirusTotal")
     parser.add_argument("ioc", nargs="?", help="IP, domain, URL or SHA256 hash to check")
     parser.add_argument("--csv", dest="csvFile", help="Path to CSV file for batch mode")
     parser.add_argument("--out", dest="outFile", default="data/report.csv", help="Output path for batch CSV report")
+    parser.add_argument("--no-cache", action="store_true", help="Bypass 24 hour cache")
 
     args = parser.parse_args()
+    useCache = not args.no_cache
 
     if args.csvFile:
-        triageCsv(args.csvFile, args.outFile)
+        triageCsv(args.csvFile, args.outFile, useCache=useCache)
     elif args.ioc:
-        triage(args.ioc)
+        triage(args.ioc, useCache=useCache)
     else:
-        interactiveMode()
+        interactiveMode(useCache=useCache)
 
 if __name__ == "__main__":
     main()
