@@ -4,6 +4,7 @@ import time
 import requests
 import base64
 from dotenv import load_dotenv
+from urllib.parse import quote
 
 load_dotenv()
 
@@ -48,26 +49,34 @@ def checkVirusTotal(ioc: str, iocType: str, useCache: bool = True):
 
     # get type of ioc
     if iocType == "domain":
-        url = f"https://www.virustotal.com/api/v3/domains/{ioc}"
+        url = f"https://www.virustotal.com/api/v3/domains/{quote(ioc, safe='')}"
     elif iocType == "hash":
-        url = f"https://www.virustotal.com/api/v3/files/{ioc}"
+        url = f"https://www.virustotal.com/api/v3/files/{quote(ioc, safe='')}"
     elif iocType == "url":
         urlId = base64.urlsafe_b64encode(ioc.encode()).decode().strip("=")
         url = f"https://www.virustotal.com/api/v3/urls/{urlId}"
     else:
         return {"error": f"Unsupported IOC type for VirusTotal: {iocType}"}
 
-    response = requests.get(url, headers=headers, timeout=15)
+    try:
+        response = requests.get(url, headers=headers, timeout=15)
+    except requests.RequestException:
+        return {"error": "Network error contacting VirusTotal"}
 
     # get response of virustotal
     if response.status_code == 404:
         return {"error": "not found in VirusTotal database"}
-
-    if response.status_code != 200:
+    elif response.status_code == 429:
+        return {"error": "You are being ratelimited by VirusTotal"}
+    elif response.status_code != 200:
         return {"error": f"VirusTotal API error: {response.status_code}"}
 
     # here we will split it all apart so we can put it into a json
-    stats = response.json()["data"]["attributes"]["last_analysis_stats"]
+    try:
+        stats = response.json()["data"]["attributes"]["last_analysis_stats"]
+    except (ValueError, KeyError):
+        return {"error": "Unexpected response format from VirusTotal"}
+    
     malicious = stats.get("malicious",0)
     suspicious = stats.get('suspicious',0)
     total = sum(stats.values())
@@ -91,10 +100,11 @@ def checkVirusTotal(ioc: str, iocType: str, useCache: bool = True):
 def checkAbuseIpdb(ip: str, useCache: bool = True):
     # caching so we don't have to send requests multiple times on the api key
     cache = loadCache()
+    cacheKey = f"abuseipdb:ip:{ip}"
 
     if useCache:
-        if ip in cache:
-            entryIp = cache[ip]
+        if cacheKey in cache:
+            entryIp = cache[cacheKey]
             age = time.time() - entryIp["savedAt"] # check time between when was last scan
 
             if age < cacheTtlSeconds:
@@ -128,7 +138,10 @@ def checkAbuseIpdb(ip: str, useCache: bool = True):
     elif response.status_code != 200: # normal
         return {"error": f"AbuseIPDB returned status {response.status_code}"}
 
-    data = response.json()["data"]
+    try:
+        data = response.json()["data"]
+    except (ValueError, KeyError):
+        return {"error": "Unexpected response format from AbuseIPDB"}
 
     # save results to cache for later use
     result = {
@@ -139,17 +152,11 @@ def checkAbuseIpdb(ip: str, useCache: bool = True):
         "isp": data["isp"]
     }
 
-    cache[ip] = {
+    cache[cacheKey] = {
         "savedAt": time.time(),
         "data": result
     }
 
     saveCache(cache)
 
-    return { # return data
-        "source": "AbuseIPDB",
-        "score": data["abuseConfidenceScore"],
-        "reports": data["totalReports"],
-        "country": data["countryCode"],
-        "isp": data["isp"]
-    }
+    return result
