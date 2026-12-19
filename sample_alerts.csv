@@ -1,0 +1,5 @@
+timestamp,src_ip,event
+2026-12-18 21:00:01,8.8.8.8,DNS query
+2026-12-18 21:02:14,1.1.1.1,DNS query
+2026-12-18 21:05:33,192.14.124.53,Connection attempt
+2026-12-18 21:07:19,8.8.8.8,Repeated DNS query
