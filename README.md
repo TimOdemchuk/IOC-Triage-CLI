@@ -30,6 +30,10 @@ python main.py https://google.com
 python main.py --csv data/sample_alerts.csv
 python main.py --csv data/sample_alerts.csv --out data/custom_report.csv
 
+# Extract and triage IOCs from a file
+python main.py --extract C:\Windows\System32\drivers\etc\hosts --out data\report.csv
+"SRC=192.168.1.5 DST=8.8.8.8 url=hxxp[:]//example[.]com/test" | python main.py --extract - --out data\report.csv
+
 # Bypass cache for a fresh lookup
 python main.py 8.8.8.8 --no-cache
 python main.py --csv data/sample_alerts.csv --no-cache
